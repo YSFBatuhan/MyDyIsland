@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MyDyIsland.Core</RootNamespace>
+    <AssemblyName>MyDyIsland.Core</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="MyDyIsland.Core.Texts" Static="true" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
+  </ItemGroup>
+</Project>

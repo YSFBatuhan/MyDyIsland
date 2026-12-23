@@ -1,0 +1,661 @@
+<Window x:Class="MyDyIsland.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MyDyIsland"
+        Title="MyDyIsland" Width="660" Height="620"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="{DynamicResource Ink}"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
+        KeyDown="OnKeyDown" TextInput="OnWindowTextInput" Deactivated="OnDeactivated">
+    <!-- Pencere hep aynı boyda kalır; saydam yerler tıklamayı alttaki programa geçirir. Yalnızca gövde büyüyüp küçülür. -->
+    <Grid>
+    <!-- İkinci baloncuk: aynı anda iki iş sürüyorsa adanın arkasından ayrılıp yanında durur -->
+    <local:IslandBody x:Name="Bubble" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Top"
+                      Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="OnBubbleClick">
+        <Grid>
+            <Grid Width="18" Height="18" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="BubbleRing">
+                    <Ellipse Stroke="{DynamicResource TimeTrack}" StrokeThickness="2.5"/>
+                    <Path Data="{Binding Data, ElementName=RingArc}" Stroke="{DynamicResource Time}" StrokeThickness="2.5"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Grid>
+                <Border x:Name="BubbleArt" Width="22" Height="22" Margin="-2" CornerRadius="11">
+                    <Path x:Name="BubbleArtNote" Style="{StaticResource Icon}" Data="{StaticResource IconMusic}"
+                          Width="12" Height="12" Stretch="Uniform" StrokeThickness="1.2"/>
+                </Border>
+            </Grid>
+        </Grid>
+    </local:IslandBody>
+    <local:IslandBody x:Name="Island"
+                      MouseEnter="OnIslandHover" MouseLeave="OnIslandHover"
+                      AllowDrop="True" PreviewDragEnter="OnIslandDragOver" PreviewDragOver="OnIslandDragOver" PreviewDragLeave="OnIslandDragLeave" PreviewDrop="OnIslandDrop"
+                      MouseLeftButtonDown="OnIslandMouseDown" MouseMove="OnIslandMouseMove" MouseLeftButtonUp="OnIslandMouseUp"
+                      LostMouseCapture="OnIslandLostCapture" MouseRightButtonUp="OnIslandRightClick">
+        <Grid x:Name="IslandContent">
+            <!-- Çekilen içeriğin fotoğrafları -->
+            <Grid x:Name="GhostLayer" IsHitTestVisible="False">
+                <Image x:Name="GhostSoft" HorizontalAlignment="Left" VerticalAlignment="Top" Stretch="Fill"/>
+                <Image x:Name="GhostSharp" HorizontalAlignment="Left" VerticalAlignment="Top" Stretch="Fill"/>
+            </Grid>
+
+            <!-- Kapalı hâl: simge ve yazı ortadan kenarlara doğru kaydırılır -->
+            <Grid x:Name="CompactView" Height="32" VerticalAlignment="Top" IsHitTestVisible="False">
+                <Grid x:Name="CompactIconHost" Width="18" Height="18" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <Path x:Name="CompactIcon" Style="{StaticResource Icon}" Data="{StaticResource IconPen}" Stroke="{DynamicResource Note}"/>
+                    <Grid x:Name="CompactRing" Visibility="Collapsed">
+                        <Ellipse Stroke="{DynamicResource TimeTrack}" StrokeThickness="2.5"/>
+                        <Path x:Name="RingArc" Stroke="{DynamicResource Time}" StrokeThickness="2.5"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Grid>
+                    <Ellipse x:Name="CompactDot" Width="12" Height="12" Fill="{DynamicResource Record}" Visibility="Collapsed"/>
+                    <Border x:Name="CompactArt" Width="20" Height="20" Margin="-1" CornerRadius="5" Visibility="Collapsed">
+                        <Path x:Name="CompactArtNote" Style="{StaticResource Icon}" Data="{StaticResource IconMusic}"
+                              Width="12" Height="12" Stretch="Uniform" StrokeThickness="1.2"/>
+                    </Border>
+                </Grid>
+                <StackPanel x:Name="CompactRight" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Path x:Name="CompactMic" Style="{StaticResource Icon}" Data="{StaticResource IconMicOff}" Stroke="{DynamicResource Record}"
+                          Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0" Visibility="Collapsed"/>
+                    <local:RollingText x:Name="CompactText" VerticalAlignment="Center"/>
+                    <local:LevelBar x:Name="CompactLevel" Width="110" Height="16" Thickness="6" Visibility="Collapsed"/>
+                    <local:WaveBars x:Name="CompactWave" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <Border x:Name="CompactApp" Width="18" Height="18" Margin="9,0,0,0" CornerRadius="4" Visibility="Collapsed"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Şarkı hapı: şarkı başlayınca ve müzik çalarken adanın üstünde bekleyince görünür -->
+            <Grid x:Name="MusicPill" Width="420" Height="72" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PillArt" Width="48" Height="48" Margin="14,0,0,0" CornerRadius="13">
+                    <Path x:Name="PillArtNote" Style="{StaticResource Icon}" Data="{StaticResource IconMusic}" Width="20" Height="20" Stretch="Uniform"/>
+                </Border>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <local:WaveBars x:Name="PillWave" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PillElapsed" MinWidth="34" Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="14,0,10,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="PillTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PillArtist" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button x:Name="PillPlayButton" Grid.Column="3" Width="40" Height="40" Padding="0" Focusable="False" Click="OnPlayPauseClick"
+                        Background="{DynamicResource SurfaceHover}" VerticalAlignment="Center" Style="{StaticResource Round}">
+                    <Path x:Name="PillPlayIcon" Style="{StaticResource Icon}" Fill="{DynamicResource Ink}"/>
+                </Button>
+                <Border x:Name="PillApp" Grid.Column="4" Width="40" Height="40" Margin="10,0,16,0" CornerRadius="9" Visibility="Collapsed"/>
+            </Grid>
+
+            <!-- Açık hâl -->
+            <StackPanel x:Name="OpenView" Width="566" Margin="0,12,0,16" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
+                <Grid x:Name="Header" Margin="-4,0,-4,12">
+                    <Border x:Name="TabPill" HorizontalAlignment="Left" Width="0" CornerRadius="14" Background="{DynamicResource Surface}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="NoteTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconPen}" Stroke="{DynamicResource Note}"/>
+                                <TextBlock Text="{local:T 'Not', 'Note'}" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="TimerTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick" Margin="4,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconTimer}" Stroke="{DynamicResource Time}"/>
+                                <TextBlock x:Name="TimerTabText" Margin="7,0,0,0" Typography.NumeralAlignment="Tabular"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="MusicTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick" Margin="4,0,0,0" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconMusic}" Stroke="{DynamicResource Music}"/>
+                                <TextBlock Text="{local:T 'Müzik', 'Music'}" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ShelfTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick" Margin="4,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconShelf}" Stroke="{DynamicResource Shelf}"/>
+                                <TextBlock x:Name="ShelfTabText" Margin="7,0,0,0" Typography.NumeralAlignment="Tabular"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="CalendarTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick" Margin="4,0,0,0" ToolTip="{local:T 'Takvim', 'Calendar'}" AutomationProperties.Name="{local:T 'Takvim', 'Calendar'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconCalendar}" Stroke="{DynamicResource Meeting}"/>
+                        </RadioButton>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="MicButton" Click="OnMicClick" Focusable="False" Background="Transparent" Padding="7,6"
+                                ToolTip="{local:T 'Mikrofonu bütün uygulamalarda kapat ya da aç (Ctrl + Alt + F6)', 'Turn the microphone off or on in every app (Ctrl + Alt + F6)'}" AutomationProperties.Name="{local:T 'Mikrofon', 'Microphone'}">
+                            <Path x:Name="MicIcon" Style="{StaticResource Icon}" Data="{StaticResource IconMic}"/>
+                        </Button>
+                        <Button Click="OnMirrorClick" Focusable="False" Background="Transparent" Padding="7,6"
+                                ToolTip="{local:T 'Telefonunun ekranını aç', 'Open your phone screen'}" AutomationProperties.Name="{local:T 'Telefon', 'Phone'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconPhone}"/>
+                        </Button>
+                        <Button Click="OnShotClick" Focusable="False" Background="Transparent" Padding="7,6"
+                                ToolTip="{local:T 'Ekran görüntüsü al (Ctrl + Alt + F7)', 'Take a screenshot (Ctrl + Alt + F7)'}" AutomationProperties.Name="{local:T 'Ekran görüntüsü al', 'Take a screenshot'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconCamera}"/>
+                        </Button>
+                        <Button Click="OnRecordClick" Focusable="False" Background="Transparent" Padding="7,6"
+                                ToolTip="{local:T 'Video kaydını başlat ya da durdur (Ctrl + Alt + F8)', 'Start or stop recording (Ctrl + Alt + F8)'}" AutomationProperties.Name="{local:T 'Video kaydı', 'Screen recording'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconRecord}" Stroke="{DynamicResource Record}"/>
+                        </Button>
+                        <RadioButton x:Name="SettingsTab" Style="{StaticResource Tab}" GroupName="Tabs" Click="OnTabClick" ToolTip="{local:T 'Ayarlar', 'Settings'}" AutomationProperties.Name="{local:T 'Ayarlar', 'Settings'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconSettings}"/>
+                        </RadioButton>
+                    </StackPanel>
+                </Grid>
+
+                <Grid x:Name="PanelHost">
+                <!-- Not -->
+                <StackPanel x:Name="NotePanel" VerticalAlignment="Top">
+                    <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,10">
+                        <DockPanel>
+                            <Border x:Name="ModeChip" DockPanel.Dock="Left" Background="{DynamicResource SurfaceHover}" CornerRadius="8"
+                                    Padding="8,2" Margin="0,0,8,0" VerticalAlignment="Top" Visibility="Collapsed">
+                                <TextBlock x:Name="ModeText" Foreground="{DynamicResource Note}" FontWeight="SemiBold"/>
+                            </Border>
+                            <Button x:Name="SearchButton" DockPanel.Dock="Right" Click="OnSearchClick" Focusable="False" Background="Transparent" Padding="6,3"
+                                    Margin="6,-2,-4,-2" VerticalAlignment="Top" ToolTip="{local:T 'Uygulama aç ya da notlarında ara (Ctrl + F)', 'Open an app or search your notes (Ctrl + F)'}" AutomationProperties.Name="{local:T 'Ara', 'Search'}">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconSearch}" Stroke="{DynamicResource Muted}"/>
+                            </Button>
+                            <Grid>
+                                <TextBlock x:Name="NotePlaceholder" FontSize="16" Margin="3,0,0,0" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                                <TextBox x:Name="NoteInput" TextWrapping="Wrap" MaxHeight="130" AcceptsReturn="False"
+                                         TextChanged="OnNoteTextChanged" PreviewKeyDown="OnNoteKeyDown"
+                                         SpellCheck.IsEnabled="False" AutomationProperties.Name="{local:T 'Not', 'Note'}"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <Button x:Name="ReminderChip" Click="OnReminderChipClick" Focusable="False" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,5" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <Path x:Name="ReminderChipIcon" Style="{StaticResource Icon}" Data="{StaticResource IconTimer}" Stroke="{DynamicResource Time}"/>
+                            <TextBlock x:Name="ReminderChipText" Margin="7,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel x:Name="CommandList" Margin="0,8,0,0" Visibility="Collapsed"/>
+                    <StackPanel x:Name="RecentList" Margin="4,12,4,0"/>
+                    <StackPanel x:Name="UnfinishedList" Margin="4,12,4,0"/>
+                    <TextBlock x:Name="NoteStatus" Margin="4,12,4,0" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- Zamanlayıcı: kurulum -->
+                <StackPanel x:Name="TimerSetupPanel" VerticalAlignment="Top" Visibility="Collapsed">
+                    <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,10">
+                        <Grid>
+                            <TextBlock x:Name="TimerPlaceholder" Text="{local:T 'Kaç dakika? Örnek: 25 çay demle', 'How many minutes? Example: 25 make tea'}" FontSize="16" Margin="3,0,0,0"
+                                       Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                            <TextBox x:Name="TimerInput" TextChanged="OnTimerTextChanged" PreviewKeyDown="OnTimerKeyDown" AutomationProperties.Name="{local:T 'Süre', 'Timer'}"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="{local:T '5 dk', '5 min'}" Tag="5" Click="OnPresetClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T '15 dk', '15 min'}" Tag="15" Click="OnPresetClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T '45 dk', '45 min'}" Tag="45" Click="OnPresetClick" Margin="0,0,6,0"/>
+                        <Button Content="Pomodoro (25 + 5)" Click="OnPomodoroClick" Foreground="{DynamicResource Time}"/>
+                        <Button Click="OnDayClick" Margin="6,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconDay}" Stroke="{DynamicResource Shelf}"/>
+                                <TextBlock Text="{local:T 'Bugün', 'Today'}" Margin="7,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="TimerError" Margin="4,10,4,0" FontSize="12" Foreground="{DynamicResource Error}" Visibility="Collapsed"
+                               Text="{local:T 'Süreyi anlayamadım. 25, 90 sn ya da 1 saat 30 dk gibi yaz (en fazla 24 saat).', 'I could not read the time. Try 25, 90 sec or 1 hour 30 min (24 hours at most).'}"/>
+                    <StackPanel x:Name="ReminderList" Margin="4,14,0,0"/>
+                </StackPanel>
+
+                <!-- Bugün: solda işler, sağda uygulamalarda geçen süre -->
+                <StackPanel x:Name="DayPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,2">
+                    <DockPanel>
+                        <TextBlock x:Name="DayDate" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                        <TextBlock x:Name="DayTitle" FontSize="21" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel x:Name="DayUsage" DockPanel.Dock="Right" Width="200" Margin="26,0,0,0"/>
+                        <StackPanel x:Name="DayList"/>
+                    </DockPanel>
+                </StackPanel>
+
+                <!-- Zamanlayıcı: çalışıyor -->
+                <Grid x:Name="TimerRunPanel" Visibility="Collapsed" Margin="4,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <CheckBox x:Name="QuietBox" Grid.Row="1" Margin="0,10,0,0" Click="OnQuietClick" Content="{local:T 'Odak modu: süre bitene kadar müzik ve ses bilgisi gösterme', 'Focus mode: hide music and sound until the time is up'}"/>
+                    <StackPanel>
+                        <TextBlock x:Name="TimerLabel" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" MaxWidth="230" HorizontalAlignment="Left"/>
+                        <local:RollingText x:Name="TimerBig" FontSize="40" Margin="-2,-4,0,0"
+                                           HorizontalAlignment="Left" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="PauseButton" Click="OnPauseClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Bitir', 'Finish'}" Click="OnStopClick"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Müzik: solda kapak, sağda şarkı, ilerleme ve düğmeler -->
+                <Grid x:Name="MusicPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid x:Name="TrackCover" Width="152" Height="152">
+                        <Border x:Name="MusicArt" CornerRadius="20" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+                            <Path x:Name="MusicArtNote" Style="{StaticResource Icon}" Data="{StaticResource IconMusic}" Width="52" Height="52" Stretch="Uniform"/>
+                        </Border>
+                        <Border x:Name="MusicApp" Width="38" Height="38" Margin="0,0,8,8" CornerRadius="9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                    </Grid>
+                    <DockPanel Grid.Column="1" Margin="22,2,0,0" LastChildFill="False">
+                        <DockPanel x:Name="TrackRow" DockPanel.Dock="Top">
+                            <local:WaveBars x:Name="MusicWave" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="14,8,2,0"/>
+                            <StackPanel>
+                                <TextBlock x:Name="TrackTitle" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                                <TextBlock x:Name="TrackArtist" FontSize="14" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel x:Name="MusicControls" DockPanel.Dock="Bottom" Margin="-10,0,2,0">
+                            <DockPanel x:Name="VolumeRow" DockPanel.Dock="Right" Width="138">
+                                <Path x:Name="VolumeIcon" Style="{StaticResource Icon}" Stroke="{DynamicResource Muted}" Margin="0,0,10,0"/>
+                                <local:LevelBar x:Name="VolumeBar" Height="24" Interactive="True" Focusable="True" Cursor="Hand"
+                                                FocusVisualStyle="{x:Null}" AutomationProperties.Name="{local:T 'Ses seviyesi', 'Volume'}"/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <Button x:Name="PreviousButton" Focusable="False" Click="OnPreviousClick" Background="Transparent" Padding="10" AutomationProperties.Name="{local:T 'Önceki şarkı', 'Previous song'}">
+                                    <Viewbox Width="22" Height="22"><Path Style="{StaticResource Icon}" Data="{StaticResource IconPrevious}" Fill="{DynamicResource Ink}"/></Viewbox>
+                                </Button>
+                                <Button x:Name="PlayButton" Focusable="False" Click="OnPlayPauseClick" Background="{DynamicResource SurfaceHover}" Style="{StaticResource RoundLarge}"
+                                        Width="50" Height="50" Padding="0" Margin="8,0">
+                                    <Viewbox Width="25" Height="25"><Path x:Name="PlayIcon" Style="{StaticResource Icon}" Fill="{DynamicResource Ink}"/></Viewbox>
+                                </Button>
+                                <Button x:Name="NextButton" Focusable="False" Click="OnNextClick" Background="Transparent" Padding="10" AutomationProperties.Name="{local:T 'Sonraki şarkı', 'Next song'}">
+                                    <Viewbox Width="22" Height="22"><Path Style="{StaticResource Icon}" Data="{StaticResource IconNext}" Fill="{DynamicResource Ink}"/></Viewbox>
+                                </Button>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid x:Name="ProgressRow" DockPanel.Dock="Bottom" Margin="0,0,2,4">
+                            <local:LevelBar x:Name="ProgressBar" Height="12" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="ElapsedText" Margin="0,14,0,0" FontSize="12" Foreground="{DynamicResource Muted}" Typography.NumeralAlignment="Tabular"/>
+                            <TextBlock x:Name="DurationText" Margin="0,14,0,0" FontSize="12" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                        </Grid>
+                    </DockPanel>
+                </Grid>
+
+                <!-- Raf: bırakılan dosyalar ve istenirse son kopyalananlar -->
+                <StackPanel x:Name="ShelfPanel" VerticalAlignment="Top" Visibility="Collapsed">
+                    <Grid x:Name="ShelfEmpty" Height="84">
+                        <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource Muted}" Opacity="0.55" StrokeThickness="1.2" StrokeDashArray="5 4"/>
+                        <TextBlock Text="{local:T 'Dosyaları buraya sürükleyip bırak', 'Drag and drop files here'}" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <WrapPanel x:Name="ShelfItems"/>
+                    <StackPanel x:Name="ShelfActions" Margin="0,6,0,0">
+                        <TextBlock x:Name="ShelfStatus" Margin="4,0,4,10" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Click="OnSendToPhoneClick" Focusable="False" Margin="0,0,6,0" ToolTip="{local:T 'Aynı Wi-Fi\'deki telefona QR kodla gönderir', 'Sends to a phone on the same Wi-Fi with a QR code'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Icon}" Data="{StaticResource IconPhone}" Stroke="{DynamicResource Shelf}"/>
+                                    <TextBlock Text="{local:T 'Telefona gönder', 'Send to phone'}" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ShelfAll" Content="{local:T 'Hepsini sürükle', 'Drag all'}" Focusable="False" Cursor="SizeAll" Margin="0,0,6,0"/>
+                            <Button Content="{local:T 'Boşalt', 'Clear'}" Click="OnShelfClearClick" Focusable="False" ToolTip="{local:T 'Rafı boşaltır, dosyalara dokunmaz', 'Clears the shelf, leaves the files alone'}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button x:Name="LastDownload" Click="OnLastDownloadClick" Focusable="False" HorizontalAlignment="Left" Background="Transparent" Padding="8,5" Margin="-4,8,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconDownload}" Stroke="{DynamicResource Done}"/>
+                            <TextBlock x:Name="LastDownloadText" Margin="7,0,0,0" MaxWidth="480" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel x:Name="ClipPanel" Margin="0,14,0,0">
+                        <DockPanel Margin="4,0,0,4">
+                            <Button DockPanel.Dock="Right" Content="{local:T 'Temizle', 'Clear'}" Click="OnClipClearClick" Focusable="False" Padding="10,4" Background="Transparent" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{local:T 'Son kopyaladıkların', 'Recently copied'}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel x:Name="ClipList"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Telefona gönderme -->
+                <DockPanel x:Name="PhonePanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="2,2,0,0">
+                    <Border Background="White" CornerRadius="16" Padding="4" Width="172" Height="172">
+                        <Image x:Name="PhoneCode" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{local:T 'QR kod', 'QR code'}"/>
+                    </Border>
+                    <StackPanel Margin="18,0,4,0" VerticalAlignment="Center">
+                        <TextBlock Text="{local:T 'Telefonunun kamerasıyla okut', 'Scan it with your phone camera'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="PhoneDetail" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                        <Button Content="{local:T 'Bitir', 'Finish'}" Style="{StaticResource Primary}" Click="OnPhoneDoneClick" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Telefonun ekranını açma: gereken programın kurulumu ve bağlanma -->
+                <StackPanel x:Name="ConnectPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,0">
+                    <StackPanel x:Name="InstallPanel">
+                        <TextBlock Text="{local:T 'Telefonunun ekranını burada aç', 'Open your phone screen here'}" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,14"
+                                   Text="{local:T 'Android telefonlar için. Bunun için ücretsiz ve açık kaynak scrcpy programı gerekiyor. GitHub\'daki resmî sayfasından bir kez indirilir (11 MB). Telefonuna hiçbir şey kurulmaz.', 'For Android phones. It needs scrcpy, a free and open source program, downloaded once from its official GitHub page (11 MB). Nothing is installed on your phone.'}"/>
+                        <local:LevelBar x:Name="InstallBar" Height="32" Visibility="Collapsed"/>
+                        <Button x:Name="InstallButton" Content="{local:T 'İndir ve kur', 'Download and install'}" Style="{StaticResource Primary}" Click="OnInstallClick" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                    <DockPanel x:Name="ConnectSteps">
+                        <StackPanel DockPanel.Dock="Right" Margin="22,0,0,0">
+                            <Border Background="White" CornerRadius="16" Padding="4" Width="172" Height="172">
+                                <Image x:Name="ConnectCode" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="{local:T 'QR kod', 'QR code'}"/>
+                            </Border>
+                            <Button Content="{local:T 'Vazgeç', 'Cancel'}" Click="OnConnectCancelClick" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{local:T 'Telefonunu bağla', 'Connect your phone'}" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ConnectStatus" Foreground="{DynamicResource Shelf}" TextWrapping="Wrap" Margin="0,2,0,10"/>
+                            <TextBlock Text="{local:T 'İlk seferde bir kez', 'Once, the first time'}" FontWeight="SemiBold"/>
+                            <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,1,0,8"
+                                       Text="{local:T 'Ayarlar > Telefon hakkında > Yazılım bilgileri\'nde \'Yapım numarası\'na 7 kez dokun.', 'In Settings > About phone > Software information, tap \'Build number\' 7 times.'}"/>
+                            <TextBlock Text="{local:T 'Kabloyla', 'With a cable'}" FontWeight="SemiBold"/>
+                            <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,1,0,8"
+                                       Text="{local:T 'Ayarlar > Geliştirici seçenekleri\'nde \'USB hata ayıklama\'yı aç, kabloyu tak.', 'In Settings > Developer options, turn on \'USB debugging\' and plug in the cable.'}"/>
+                            <TextBlock Text="{local:T 'Aynı Wi-Fi\'de, kablosuz', 'Wirelessly, on the same Wi-Fi'}" FontWeight="SemiBold"/>
+                            <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0"
+                                       Text="{local:T 'Aynı yerde \'Kablosuz hata ayıklama\'yı aç, içine gir, \'QR kod ile cihaz eşleştir\'e dokun ve bu kodu okut.', 'In the same place turn on \'Wireless debugging\', open it, tap \'Pair device with QR code\' and scan this code.'}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="ConnectError" FontSize="12" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <!-- Telefonun kumandası; ekranı bu çubuğun altında ayrı pencerede durur -->
+                <DockPanel x:Name="MirrorPanel" Height="32" Visibility="Collapsed" Margin="4,0,0,0">
+                    <StackPanel x:Name="MirrorButtons" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Click="OnMirrorBackClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Geri (telefonda sağ tık)', 'Back (right-click on the phone)'}" AutomationProperties.Name="{local:T 'Geri', 'Back'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconBack}"/>
+                        </Button>
+                        <Button x:Name="MirrorHome" Click="OnMirrorHomeClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Ana ekran (telefonda orta tık)', 'Home (middle-click on the phone)'}" AutomationProperties.Name="{local:T 'Ana ekran', 'Home'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconHome}"/>
+                        </Button>
+                        <Button x:Name="MirrorRecent" Click="OnMirrorRecentClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Son uygulamalar', 'Recent apps'}" AutomationProperties.Name="{local:T 'Son uygulamalar', 'Recent apps'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconRecent}"/>
+                        </Button>
+                        <Button x:Name="MirrorScreen" Click="OnMirrorScreenClick" Focusable="False" Background="Transparent" Padding="10,8" Margin="8,0,0,0" ToolTip="{local:T 'Telefonun kendi ekranını kapat ya da aç', 'Turn the phone\'s own screen off or on'}" AutomationProperties.Name="{local:T 'Telefonun kendi ekranını kapat ya da aç', 'Turn the phone\'s own screen off or on'}">
+                            <Path x:Name="MirrorScreenIcon" Style="{StaticResource Icon}" Data="{StaticResource IconMoon}"/>
+                        </Button>
+                        <Button Click="OnMirrorAppsClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Ayrı ekranda uygulama aç (deneme)', 'Open an app on a separate screen (experimental)'}" AutomationProperties.Name="{local:T 'Ayrı ekranda uygulama aç (deneme)', 'Open an app on a separate screen (experimental)'}">
+                            <Path x:Name="MirrorAppsIcon" Style="{StaticResource Icon}" Data="{StaticResource IconApps}"/>
+                        </Button>
+                        <Button Click="OnMirrorKeyboardClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Türkçe harfler için klavyeyi telefona bağla', 'Connect the keyboard to the phone for all letters'}" AutomationProperties.Name="{local:T 'Türkçe harfler için klavyeyi telefona bağla', 'Connect the keyboard to the phone for all letters'}">
+                            <Path x:Name="MirrorKeyboardIcon" Style="{StaticResource Icon}" Data="{StaticResource IconKeyboard}"/>
+                        </Button>
+                        <Button Click="OnMirrorNoteClick" Focusable="False" Background="Transparent" Padding="10,8" Margin="8,0,0,0" ToolTip="{local:T 'Adayı aç, telefon açık kalır', 'Open the island, the phone stays open'}" AutomationProperties.Name="{local:T 'Not', 'Note'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconPen}" Stroke="{DynamicResource Note}"/>
+                        </Button>
+                        <Button Click="OnMirrorCloseClick" Focusable="False" Background="Transparent" Padding="10,8" ToolTip="{local:T 'Telefonu kapat', 'Close the phone'}" AutomationProperties.Name="{local:T 'Telefonu kapat', 'Close the phone'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}" Stroke="{DynamicResource Record}"/>
+                        </Button>
+                    </StackPanel>
+                    <Path Style="{StaticResource Icon}" Data="{StaticResource IconPhone}" Stroke="{DynamicResource Shelf}"/>
+                    <TextBlock x:Name="MirrorName" IsHitTestVisible="False" FontWeight="SemiBold" Margin="9,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+
+                <!-- Telefonda ayrı ekranda açılacak uygulamanın seçimi -->
+                <StackPanel x:Name="AppsPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,0">
+                    <TextBlock Text="{local:T 'Ayrı ekranda aç', 'Open on a separate screen'}" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,10"
+                               Text="{local:T 'Uygulama burada açılır, telefonunda başka işe devam edersin. Deneme özelliği: bazı uygulamalar açılmayabilir.', 'The app opens here while you use the phone for something else. Experimental: some apps may not open.'}"/>
+                    <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,8">
+                        <Grid>
+                            <TextBlock x:Name="AppsPlaceholder" Margin="3,0,0,0" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                            <TextBox x:Name="AppsInput" TextChanged="OnAppsTextChanged" PreviewKeyDown="OnAppsKeyDown" SpellCheck.IsEnabled="False"
+                                     AutomationProperties.Name="{local:T 'Uygulama ara', 'Search apps'}"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel x:Name="AppsList" Margin="0,8,0,0"/>
+                    <Button x:Name="AppsBack" Content="{local:T 'Telefonun kendi ekranına dön', 'Back to the phone\'s own screen'}" Click="OnAppsBackClick" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                </StackPanel>
+
+                <!-- İnen dosya -->
+                <StackPanel x:Name="DownloadPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,0">
+                    <DockPanel>
+                        <Image x:Name="DownloadIcon" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="DownloadName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="DownloadDetail" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="{local:T 'Aç', 'Open'}" Style="{StaticResource Primary}" Click="OnDownloadOpenClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Klasörde göster', 'Show in folder'}" Click="OnDownloadFolderClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Rafa koy', 'To shelf'}" Click="OnDownloadShelfClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Telefona gönder', 'To phone'}" Click="OnDownloadPhoneClick"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Çekilen görüntü ya da kayıt -->
+                <StackPanel x:Name="CapturePanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="0,2,0,0">
+                    <DockPanel>
+                        <Border x:Name="CaptureThumb" Width="128" Height="80" CornerRadius="12" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
+                            <Path x:Name="CaptureThumbIcon" Style="{StaticResource Icon}" Data="{StaticResource IconPlay}"
+                                  Width="26" Height="26" Stretch="Uniform" Fill="{DynamicResource Ink}"/>
+                        </Border>
+                        <Button DockPanel.Dock="Right" Click="OnCaptureCloseClick" VerticalAlignment="Top" Padding="8" Background="Transparent"
+                                ToolTip="{local:T 'Kapat', 'Close'}" AutomationProperties.Name="{local:T 'Kapat', 'Close'}">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}" Stroke="{DynamicResource Muted}"/>
+                        </Button>
+                        <StackPanel Margin="14,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="CaptureTitle" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="CaptureDetail" Foreground="{DynamicResource Muted}" Typography.NumeralAlignment="Tabular"/>
+                            <Button x:Name="CaptureFolder" Click="OnCaptureFolderClick" HorizontalAlignment="Left" Margin="-2,6,0,0" Padding="9,4"
+                                    AutomationProperties.Name="{local:T 'Klasör', 'Folder'}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Icon}" Data="{StaticResource IconFolder}" Stroke="{DynamicResource Shelf}"/>
+                                    <TextBlock x:Name="CaptureFolderText" FontSize="12" Margin="7,0,0,0" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border x:Name="FoundTextHost" Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
+                        <TextBox x:Name="FoundText" FontSize="14" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="190" VerticalScrollBarVisibility="Auto"
+                                 SpellCheck.IsEnabled="False" AutomationProperties.Name="{local:T 'Görüntüdeki yazı', 'Text in the picture'}"/>
+                    </Border>
+                    <StackPanel x:Name="FolderHost" Margin="0,12,0,0" Visibility="Collapsed">
+                        <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,10">
+                            <Grid>
+                                <TextBlock x:Name="FolderPlaceholder" Text="{local:T 'Klasör adı, örneğin Oyun/GTA', 'Folder name, for example Games/GTA'}" FontSize="14" Margin="2,0,0,0" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                                <TextBox x:Name="FolderInput" FontSize="14" MaxLines="1" MaxLength="200" SpellCheck.IsEnabled="False" TextChanged="OnFolderTextChanged"
+                                         KeyDown="OnFolderKeyDown" AutomationProperties.Name="{local:T 'Klasör adı', 'Folder name'}"/>
+                            </Grid>
+                        </Border>
+                        <WrapPanel x:Name="FolderList" Margin="0,10,0,0"/>
+                        <TextBlock Text="{local:T 'Enter seçer. Alt klasör için araya / koy.', 'Enter selects. Use / for a subfolder.'}" FontSize="12" Foreground="{DynamicResource Muted}" Margin="4,8,4,0"/>
+                    </StackPanel>
+                    <StackPanel x:Name="CaptureButtons" Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="CapturePrimary" Style="{StaticResource Primary}" Click="OnCapturePrimaryClick" Margin="0,0,6,0"/>
+                        <Button x:Name="CaptureNote" Content="{local:T 'Nota ekle', 'Add to note'}" Click="OnCaptureNoteClick" Margin="0,0,6,0"/>
+                        <Button x:Name="CaptureSave" Click="OnCaptureSaveClick" Margin="0,0,6,0"/>
+                        <Button x:Name="CaptureText" Content="{local:T 'Yazıyı al', 'Copy text'}" Click="OnCaptureTextClick" ToolTip="{local:T 'Görüntüdeki yazıyı okur', 'Reads the text in the picture'}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="CaptureStatus" Margin="4,10,4,0" FontSize="12" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <!-- Süre doldu -->
+                <Grid x:Name="AlertPanel" Visibility="Collapsed" Margin="4,4,4,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="AlertTitle" Foreground="{DynamicResource Time}" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="AlertText" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="215" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="AlertAction" Click="OnAlertActionClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Tamam', 'OK'}" Style="{StaticResource Primary}" Click="OnAlertDismissClick"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- İlk açılış ve klasör seçimi -->
+                <StackPanel x:Name="SetupPanel" VerticalAlignment="Top" Visibility="Collapsed">
+                    <TextBlock Text="{local:T 'Notların nereye kaydedilsin?', 'Where should your notes go?'}" FontSize="18" FontWeight="SemiBold" Margin="4,4,4,4"/>
+                    <TextBlock x:Name="SetupHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="4,0,4,12"/>
+                    <StackPanel x:Name="VaultList"/>
+                    <Button Content="{local:T 'Başka klasör seç…', 'Choose another folder…'}" Click="OnBrowseClick" HorizontalContentAlignment="Left"/>
+                    <CheckBox x:Name="SetupAutoStart" IsChecked="True" Content="{local:T 'Bilgisayar açılınca kendiliğinden başlasın', 'Start when the computer starts'}" Margin="4,14,4,0"/>
+                </StackPanel>
+
+                <!-- Takvim bağlama -->
+                <StackPanel x:Name="CalendarPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,0">
+                    <TextBlock Text="{local:T 'Takvimlerin', 'Your calendars'}" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="{local:T 'Hepsi tek takvimde birleşir. Ada yalnızca okur, takvimini değiştirmez.', 'They are merged into one. The island only reads them.'}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <StackPanel x:Name="CalendarList" Margin="0,8,0,0"/>
+                    <StackPanel x:Name="CalendarAdd">
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <RadioButton x:Name="GoogleChoice" Style="{StaticResource Choice}" GroupName="CalendarKind" Click="OnCalendarKindClick">
+                                <TextBlock Text="Google"/>
+                            </RadioButton>
+                            <RadioButton x:Name="OutlookChoice" Style="{StaticResource Choice}" GroupName="CalendarKind" Click="OnCalendarKindClick" Margin="6,0,0,0">
+                                <TextBlock Text="Outlook"/>
+                            </RadioButton>
+                            <Button Content="{local:T 'Sayfayı aç', 'Open the page'}" Click="OnCalendarPageClick" Margin="14,0,0,0" Foreground="{DynamicResource Shelf}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="CalendarSteps" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" LineHeight="20" Margin="0,10,0,10"/>
+                        <Border Background="{DynamicResource Surface}" CornerRadius="12" Padding="12,10">
+                            <TextBox x:Name="CalendarInput" FontSize="14" MaxLines="1" KeyDown="OnCalendarKeyDown" AutomationProperties.Name="{local:T 'Takvim adresi', 'Calendar address'}"/>
+                        </Border>
+                        <TextBlock x:Name="CalendarError" FontSize="12" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="CalendarConnect" Style="{StaticResource Primary}" Click="OnCalendarConnectClick" Margin="0,0,6,0"/>
+                        <Button Content="{local:T 'Takvime dön', 'Back to calendar'}" Click="OnCalendarCancelClick"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Takvim: solda ay, sağda seçilen gün -->
+                <DockPanel x:Name="MonthPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,2,4,2">
+                    <StackPanel Width="266">
+                        <DockPanel Margin="0,0,0,6">
+                            <Button x:Name="MonthNext" DockPanel.Dock="Right" Click="OnMonthNextClick" Focusable="False" Background="Transparent" Padding="9,6" AutomationProperties.Name="{local:T 'Sonraki ay', 'Next month'}">
+                                <Path Style="{StaticResource Icon}" Data="M6,3 L11,8 L6,13"/>
+                            </Button>
+                            <Button x:Name="MonthPrevious" DockPanel.Dock="Right" Click="OnMonthPreviousClick" Focusable="False" Background="Transparent" Padding="9,6" AutomationProperties.Name="{local:T 'Önceki ay', 'Previous month'}">
+                                <Path Style="{StaticResource Icon}" Data="M10,3 L5,8 L10,13"/>
+                            </Button>
+                            <TextBlock x:Name="MonthTitle" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </DockPanel>
+                        <UniformGrid x:Name="WeekDays" Columns="7"/>
+                        <UniformGrid x:Name="MonthDays" Columns="7"/>
+                    </StackPanel>
+                    <StackPanel Margin="22,4,0,0">
+                        <TextBlock x:Name="MonthDayTitle" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,6"/>
+                        <StackPanel x:Name="MonthEvents" MinHeight="150"/>
+                        <WrapPanel x:Name="MonthLegend" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Ayarlar -->
+                <StackPanel x:Name="SettingsPanel" VerticalAlignment="Top" Visibility="Collapsed" Margin="4,0">
+                    <UniformGrid Columns="2" Margin="0,0,-24,0">
+                        <DockPanel Margin="0,0,24,0">
+                            <Button Content="{local:T 'Değiştir', 'Change'}" DockPanel.Dock="Right" Click="OnChangeFolderClick" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="{local:T 'Not klasörü', 'Notes folder'}"/>
+                                <TextBlock x:Name="FolderText" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,24,0">
+                            <Button x:Name="CalendarButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnCalendarClick"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="{local:T 'Takvim', 'Calendar'}"/>
+                                <TextBlock x:Name="CalendarStatus" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,24,0">
+                            <Button x:Name="HotkeyButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnHotkeyClick" ToolTip="{local:T 'Başka bir kısayola geçmek için tıkla', 'Click to switch to another shortcut'}"/>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="{local:T 'Açma kısayolu', 'Open shortcut'}"/>
+                                <TextBlock x:Name="HotkeyStatus" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Margin="0,12,24,0" VerticalAlignment="Center">
+                            <TextBlock Text="{local:T 'Mikrofon, görüntü, video', 'Microphone, screenshot, video'}"/>
+                            <TextBlock x:Name="CaptureKeysText" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <UniformGrid Columns="2" Margin="0,2,-24,0">
+                        <DockPanel Margin="0,12,24,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="FloatingChoice" Style="{StaticResource Choice}" Click="OnShapeClick" ToolTip="{local:T 'Ekranın üstünde ayrı durur', 'Floats below the top of the screen'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconFloating}"/>
+                                        <TextBlock Text="{local:T 'Yüzen', 'Floating'}" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="AttachedChoice" Style="{StaticResource Choice}" Click="OnShapeClick" Margin="6,0,0,0" ToolTip="{local:T 'Ekranın üst kenarına yapışık durur', 'Sits against the top edge of the screen'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconAttached}"/>
+                                        <TextBlock Text="{local:T 'Bitişik', 'Attached'}" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                            <TextBlock Text="{local:T 'Tasarım', 'Shape'}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,24,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="TurkishChoice" Style="{StaticResource Choice}" Click="OnLanguageClick">
+                                    <TextBlock Text="Türkçe"/>
+                                </RadioButton>
+                                <RadioButton x:Name="EnglishChoice" Style="{StaticResource Choice}" Click="OnLanguageClick" Margin="6,0,0,0">
+                                    <TextBlock Text="English"/>
+                                </RadioButton>
+                            </StackPanel>
+                            <TextBlock Text="{local:T 'Dil', 'Language'}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,24,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="GlassChoice" Style="{StaticResource Choice}" Click="OnLookClick" ToolTip="{local:T 'Duvar kâğıdının rengini alır', 'Takes the colour of your wallpaper'}">
+                                    <TextBlock Text="{local:T 'Cam', 'Glass'}"/>
+                                </RadioButton>
+                                <RadioButton x:Name="PlainChoice" Style="{StaticResource Choice}" Click="OnLookClick" Margin="6,0,0,0">
+                                    <TextBlock Text="{local:T 'Düz', 'Plain'}"/>
+                                </RadioButton>
+                            </StackPanel>
+                            <TextBlock Text="{local:T 'Görünüm', 'Look'}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,24,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <RadioButton x:Name="DarkChoice" Style="{StaticResource Choice}" Click="OnLookClick">
+                                    <TextBlock Text="{local:T 'Koyu', 'Dark'}"/>
+                                </RadioButton>
+                                <RadioButton x:Name="LightChoice" Style="{StaticResource Choice}" Click="OnLookClick" Margin="6,0,0,0">
+                                    <TextBlock Text="{local:T 'Beyaz', 'White'}"/>
+                                </RadioButton>
+                            </StackPanel>
+                            <TextBlock Text="{local:T 'Renk', 'Colour'}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </UniformGrid>
+                    <UniformGrid Columns="2" Margin="0,8,-24,0">
+                        <CheckBox x:Name="HoverBox" Content="{local:T 'Fareyi üstüne getirince aç', 'Open when the mouse is over it'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Kapalıyken ada tıklayınca açılır.', 'When off, the island opens with a click.'}"/>
+                        <CheckBox x:Name="AutoStartBox" Content="{local:T 'Bilgisayar açılınca başlat', 'Start with the computer'}" Margin="0,8,24,0" Click="OnAutoStartClick"/>
+                        <CheckBox x:Name="MusicBox" Content="{local:T 'Çalan müziği göster', 'Show the music that is playing'}" Margin="0,8,24,0" Click="OnFeatureClick"/>
+                        <CheckBox x:Name="InfoBox" Content="{local:T 'Ses, şarj ve kulaklık bilgisi', 'Volume, charging and headphones'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Değişince adada kısaca görünür.', 'Shown briefly when they change.'}"/>
+                        <CheckBox x:Name="DayBox" Content="{local:T 'Güne özetle başla', 'Start the day with a summary'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Günün ilk kullanımında toplantılarını, işlerini ve hatırlatmalarını bir kez gösterir.', 'Shows your meetings, tasks and reminders once, when you first use the computer that day.'}"/>
+                        <CheckBox x:Name="DownloadBox" Content="{local:T 'İnen dosyaları haber ver', 'Tell me when a download ends'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'İndirilenler klasörüne tarayıcıdan inen dosyalar.', 'Files your browser saves to the Downloads folder.'}"/>
+                        <CheckBox x:Name="UsageBox" Content="{local:T 'Uygulamalarda geçen süreyi say', 'Count time spent in apps'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Yalnızca bu bilgisayarda durur, yedi gün sonra silinir. Oyunda her iki saatte bir haber verir.', 'Kept on this computer only and deleted after seven days. Tells you after every two hours in a game.'}"/>
+                        <CheckBox x:Name="ClipBox" Content="{local:T 'Son kopyaladıklarımı rafta göster', 'Show copied text on the shelf'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Yalnızca bellekte durur, diske yazılmaz. Şifre programlarının gizli işaretledikleri alınmaz.', 'Kept in memory only, never written to disk. Text that password managers mark as private is skipped.'}"/>
+                        <CheckBox x:Name="SortBox" Content="{local:T 'Çekimleri uygulamaya göre klasörle', 'Sort captures by app'}" Margin="0,8,24,0" Click="OnFeatureClick"
+                                  ToolTip="{local:T 'Örneğin oyun görüntüleri Oyun/GTA V klasörüne gider. Klasörü çekimden sonra değiştirebilirsin.', 'Game captures go to Games/GTA V, for example. You can change the folder afterwards.'}"/>
+                        <CheckBox x:Name="HideBox" Content="{local:T 'Ekran paylaşırken adayı gizle', 'Hide the island when I share'}" Margin="0,8,24,0" Click="OnHideClick"
+                                  ToolTip="{local:T 'Sen görmeye devam edersin. Ekran görüntülerinde ve kayıtlarda da çıkmaz.', 'You still see it. It stays out of screenshots and recordings too.'}"/>
+                    </UniformGrid>
+                    <TextBlock x:Name="HideStatus" FontSize="12" Foreground="{DynamicResource Error}" Margin="26,2,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                               Text="{local:T 'Bu Windows sürümü desteklemiyor.', 'This version of Windows does not support it.'}"/>
+                    <DockPanel Margin="0,10,0,0">
+                        <Button Content="{local:T 'Programı kapat', 'Quit'}" DockPanel.Dock="Right" Click="OnExitClick" Foreground="{DynamicResource Error}"/>
+                        <TextBlock Text="{local:T 'Adayı boş bir yerinden tutup sağa sola sürükleyebilirsin.', 'Drag the island by an empty spot to move it left or right.'}" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </local:IslandBody>
+    </Grid>
+</Window>
